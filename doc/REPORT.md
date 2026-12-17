@@ -15,7 +15,6 @@ Nominal period: 200 ms (100 ms per toggle).
 | task_delay.c | Yes (17.6 ms) | 303.99 ms | 0 | 3.2896 Hz | 50.0 % | 1232 s slow | [IMG_1449](drive-download-20261103T044943Z-1-001/IMG_1449.JPEG) |
 | Function generator | – | 99.999 ms | 6.0 µs | 10.000 Hz | 50.0 % | 0.04 s fast | [IMG_1452](drive-download-20261103T044943Z-1-001/IMG_1452.JPEG) |
 
-TODO: confirm the program and busy-wait setting for IMG_1443, 1444, 1447, 1448 and 1449 (these photos weren't labelled).
 
 - Without a busy wait, all three methods are equally accurate (about 40 ppm, 0.14 s/hr).
 - sleep_ms and vTaskDelay start counting after the busy wait finishes, so the busy wait adds to every period
@@ -39,3 +38,21 @@ The busy wait added directly to the latency (1.6 µs + 17.6 ms).
 | 2 spin threads, `vTaskDelay(1)` | 4 ms | 250 Hz | When the delayed thread wakes up we wait for the other spin threads 1 ms cycle and since this toggles every 2 ms, its a period of 4ms, so 250 HZ. |
 
 ## Comparison with Other Team
+
+We compared our results with Adam Losser and Parker Adamson. They reported the delay per toggle (expected 100 ms), so our periods are halved below to match.
+
+| Program | Ours (17.6 ms busy wait) | Theirs |
+|---|---|---|
+| sleep.c | 117.6 ms | 176 ms |
+| task_delay.c | 152.0 ms (with 2 spin threads) | 180 ms |
+| timer.c | 100.0 ms | 100 ms |
+
+- Both teams saw the same pattern: `sleep_ms` and `vTaskDelay` start counting after the work finishes, so each toggle is late by however long the work
+takes, while the repeating timer stays at exactly 100 ms.
+- Their work per iteration was longer (about 76–80 ms vs our 17.6 ms), so their sleep and task_delay numbers drifted further, but in both cases the extra 
+time matches the work time.
+- For GPIO, we measured the latency from the input edge to the output toggle (1.622 µs, or 17.6 ms with the busy wait). They measured the output following
+the 100 ms input. Both show the interrupt tracks the external signal with no drift.
+- For Activity 3, they measured 162 ms with one extra thread and 243 ms with two at a 1-tick delay, roughly 80 ms per extra thread. Our predictions (1–2 
+ms per toggle) assumed equal-priority threads trade off every 1 ms tick. Their results show `vTaskDelay` only sets a minimum: the delayed task can't run 
+until the scheduler gets back to it.
